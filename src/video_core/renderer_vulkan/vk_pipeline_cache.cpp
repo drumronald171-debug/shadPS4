@@ -108,6 +108,18 @@ const Shader::RuntimeInfo& PipelineCache::BuildRuntimeInfo(Stage stage, LogicalS
         const auto* hull_info = infos[u32(Shader::LogicalStage::TessellationControl)];
         hull_info->ReadTessConstantBuffer(tess_constants);
         info.ls_info.ls_stride = tess_constants.ls_stride;
+        // The hull stage reads ls_stride from the tess constants V# during compilation.
+        // Both stages must observe the same value, otherwise the LS output attribute
+        // array and the TCS input attribute array will have mismatched sizes.
+        auto& hull_runtime_info = runtime_infos[u32(Shader::LogicalStage::TessellationControl)];
+        if (hull_runtime_info.hs_info.ls_stride != 0 &&
+            hull_runtime_info.hs_info.ls_stride != tess_constants.ls_stride) {
+            LOG_WARNING(Render_Vulkan,
+                        "ls_stride mismatch between LS ({}) and HS ({}) stages, num_attrs may "
+                        "differ between VS outputs and TCS inputs",
+                        tess_constants.ls_stride, hull_runtime_info.hs_info.ls_stride);
+        }
+        hull_runtime_info.hs_info.ls_stride = tess_constants.ls_stride;
         break;
     }
     case Stage::Hull: {
@@ -623,6 +635,7 @@ vk::ShaderModule PipelineCache::CompileModule(Shader::Info& info, Shader::Runtim
     const std::string stage_name = fmt::format("{}", info.stage);
     const auto ir_program = Shader::TranslateProgram(code, pools, info, runtime_info, profile);
     auto spv = Shader::Backend::SPIRV::EmitSPIRV(profile, runtime_info, ir_program, binding);
+    DumpShader(spv, info.pgm_hash, info.stage, perm_idx, "spv");
     vk::ShaderModule module;
 
     auto patch = GetShaderPatch(info.pgm_hash, info.stage, perm_idx, "spv");

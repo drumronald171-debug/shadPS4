@@ -504,6 +504,8 @@ void EmitContext::DefineInputs() {
         primitive_id = DefineVariable(U32[1], spv::BuiltIn::PrimitiveId, spv::StorageClass::Input);
 
         const u32 num_attrs = Common::AlignUp(runtime_info.hs_info.ls_stride, 16) >> 4;
+        LOG_DEBUG(Render_Recompiler, "TCS shader {:#x} input num_attrs={} (ls_stride={})",
+                  info.pgm_hash, num_attrs, runtime_info.hs_info.ls_stride);
         if (num_attrs > 0) {
             const Id per_vertex_type{TypeArray(F32[4], ConstU32(num_attrs))};
             // The input vertex count isn't statically known, so make length 32 (what
@@ -585,6 +587,8 @@ void EmitContext::DefineOutputs() {
         DefineVertexBlock();
         if (stage == Shader::Stage::Local) {
             const u32 num_attrs = Common::AlignUp(runtime_info.ls_info.ls_stride, 16) >> 4;
+            LOG_DEBUG(Render_Recompiler, "LS shader {:#x} output num_attrs={} (ls_stride={})",
+                      info.pgm_hash, num_attrs, runtime_info.ls_info.ls_stride);
             if (num_attrs > 0) {
                 const Id type{TypeArray(F32[4], ConstU32(num_attrs))};
                 output_attr_array = DefineOutput(type, 0);
